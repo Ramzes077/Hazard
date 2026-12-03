@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Аудио-панель — Модели 7007 / Y-13 / ГРАЧ-200 / Элина</title>
+<style>
+  :root{
+    --bg:#0d0f12; --panel:#1a1e24; --panel2:#22272f; --metal:#2c323b;
+    --edge:#3a414d; --led:#33ff88; --led-off:#1c3a2a; --txt:#c8d0da;
+    --accent:#ffb020; --red:#ff3b3b; --blue:#3aa0ff;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; font-family:"Segoe UI",Roboto,Arial,sans-serif;
+    background:radial-gradient(circle at 50% 0%,#161a20,#0d0f12 70%);
+    color:var(--txt); min-height:100vh; padding:16px;
+  }
+  h1{font-size:18px; text-align:center; letter-spacing:2px; color:#8a95a3;
+     text-transform:uppercase; margin:4px 0 16px;}
+  .wrap{max-width:900px; margin:0 auto;}
+
+  /* Кнопка разблокировки звука */
+  #unlock{
+    display:block; width:100%; padding:14px; margin-bottom:14px;
+    background:linear-gradient(#2f7d4f,#1f5c38); color:#d8ffe8;
+    border:1px solid #3fae6e; border-radius:8px; font-size:15px;
+    font-weight:600; cursor:pointer; letter-spacing:1px;
+  }
+  #unlock:active{transform:scale(.99);}
+  #unlock.done{background:#1a1e24; border-color:var(--edge); color:#5f6a77;
+               cursor:default;}
+
+  /* Вкладки устройств */
+  .tabs{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;}
+  .tab{
+    flex:1 1 auto; padding:10px 8px; background:var(--panel);
+    border:1px solid var(--edge); border-radius:6px; color:#8a95a3;
+    cursor:pointer; font-size:13px; letter-spacing:.5px; text-align:center;
+    transition:.15s;
+  }
+  .tab.active{background:var(--panel2); color:var(--accent);
+              border-color:var(--accent); box-shadow:0 0 12px rgba(255,176,32,.25);}
+
+  /* Панель устройства */
+  .device{
+    background:linear-gradient(160deg,#252b34,#181c22);
+    border:1px solid var(--edge); border-radius:12px; padding:16px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 8px 24px rgba(0,0,0,.5);
+  }
+  .device h2{font-size:14px; margin:0 0 14px; color:#9aa5b2;
+             letter-spacing:1.5px; text-transform:uppercase; text-align:center;}
+
+  /* Кнопки сигналов */
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
+        gap:10px;}
+  .btn{
+    position:relative; padding:16px 10px 14px; background:linear-gradient(#333a45,#232830);
+    border:1px solid #454d5a; border-radius:8px; color:#cdd5df;
+    font-size:13px; font-weight:600; cursor:pointer; text-align:center;
+    letter-spacing:.3px; user-select:none; transition:.1s;
+    box-shadow:0 2px 0 #12151a, inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .btn:active{transform:translateY(2px); box-shadow:none;}
+  .btn.on{
+    background:linear-gradient(#3a2e12,#2a2008); border-color:var(--accent);
+    color:var(--accent); box-shadow:0 0 14px rgba(255,176,32,.35),
+      inset 0 0 10px rgba(255,176,32,.15);
+  }
+  .btn .led{
+    position:absolute; top:7px; right:7px; width:8px; height:8px;
+    border-radius:50%; background:var(--led-off); transition:.15s;
+  }
+  .btn.on .led{background:var(--led); box-shadow:0 0 8px var(--led);}
+  .btn .key{position:absolute; bottom:4px; left:7px; font-size:9px;
+            color:#55606e; font-weight:400;}
+
+  /* Осциллограф */
+  .scope{margin-top:16px; background:#0a0c0f; border:1px solid var(--edge);
+         border-radius:8px; padding:8px;}
+  canvas{width:100%; height:90px; display:block;}
+
+  /* Паника */
+  .panic{
+    width:100%; margin-top:14px; padding:14px; border-radius:8px;
+    background:linear-gradient(#5a1a1a,#3a0e0e); border:1px solid #a33;
+    color:#ffb3b3; font-size:15px; font-weight:700; letter-spacing:2px;
+    cursor:pointer;
+  }
+  .panic:active{transform:scale(.99);}
+
+  .note{font-size:11px; color:#5f6a77; text-align:center; margin-top:14px;
+        line-height:1.5;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Аудио-панель сигналов</h1>
+
+  <button id="unlock">🔊 ВКЛЮЧИТЬ ЗВУК</button>
+
+  <div class="tabs" id="tabs">
+    <div class="tab active" data-dev="7007">Модель 7007</div>
+    <div class="tab" data-dev="y13">Модель Y-13</div>
+    <div class="tab" data-dev="grach">Модель ГРАЧ-200</div>
+    <div class="tab" data-dev="elina">Модель Элина</div>
+  </div>
+
+  <div class="device">
+    <h2 id="devTitle">Модель 7007</h2>
+    <div class="grid" id="grid"></div>
+
+    <div class="scope"><canvas id="scope"></canvas></div>
+
+    <button class="panic" id="panic">■ ПАНИКА — СТОП ВСЁ</button>
+  </div>
+
+  <p class="note">
+    Звуки генерируются локально (Web Audio API) — сайт работает офлайн.<br>
+    Речь зависит от голосов, установленных в вашей ОС.<br>
+    Горячие клавиши 1–9 — быстрый запуск сигналов.
+  </p>
+</div>
+
+<script>
+/* ============================================================
+   АУДИО-ДВИЖОК
+   Один AudioContext, ленивое создание, узлы чистятся при стопе.
+   ============================================================ */
+let ctx = null;
+let master = null;
+let analyser = null;
+let activeNodes = [];      // текущие играющие узлы
+let activeBtn = null;      // активная кнопка (для подсветки)
+
+function ensureAudio(){
+  if(ctx) return true;
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.8;
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    master.connect(analyser);
+    analyser.connect(ctx.destination);
+    return true;
+  }catch(e){
+    console.error('AudioContext error:', e);
+    alert('Ваш браузер не поддерживает Web Audio API.');
+    return false;
+  }
+}
+
+/* Остановить всё текущее с плавным затуханием */
+function stopAll(){
+  activeNodes.forEach(n=>{
+    try{
+      if(n.gain){
+        n.gain.gain.cancelScheduledValues(ctx.currentTime);
+        n.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      }
+      if(n.osc){ try{n.osc.stop(ctx.currentTime + 0.1);}catch(e){} }
+      setTimeout(()=>{ try{n.osc && n.osc.disconnect();}catch(e){}
+                       try{n.gain && n.gain.disconnect();}catch(e){} }, 200);
+    }catch(e){}
+  });
+  activeNodes = [];
+  if(activeBtn){ activeBtn.classList.remove('on'); activeBtn = null; }
+}
+
+/* Базовый генератор сирены
+   type: 'fast' | 'slow' | 'dual' | 'kryak' | 'piu' | 'tone'
+*/
+function playSiren(type, btn){
+  if(!ensureAudio()) return;
+  if(ctx.state === 'suspended') ctx.resume();
+  stopAll();
+
+  const now = ctx.currentTime;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, now);
+  g.gain.linearRampToValueAtTime(0.5, now + 0.05); // fade in
+  g.connect(master);
+
+  const nodes = { gain:g };
+
+  if(type === 'fast' || type === 'slow' || type === 'dual'){
+    // Сирена: осциллятор с LFO-модуляцией частоты
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    const baseFreq = 700;
+
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+
+    let rate, depth;
+    if(type === 'fast'){ rate = 1.4; depth = 450; osc.frequency.value = baseFreq; }
+    if(type === 'slow'){ rate = 0.45; depth = 380; osc.frequency.value = baseFreq; }
+    if(type === 'dual'){ rate = 0.8; depth = 600; osc.frequency.value = 550; }
+
+    lfo.type = 'sine';
+    lfo.frequency.value = rate;
+    lfoGain.gain.value = depth;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    // Фильтр — убираем резкость
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = 2200;
+    filt.Q.value = 1;
+
+    osc.connect(filt); filt.connect(g);
+    osc.start(); lfo.start();
+
+    nodes.osc = osc; nodes.lfo = lfo; nodes.lfoGain = lfoGain; nodes.filt = filt;
+  }
+  else if(type === 'kryak'){
+    // «Крякалка»: короткие импульсы
+    const osc = ctx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.value = 900;
+    const trem = ctx.createOscillator();
+    const tremGain = ctx.createGain();
+    trem.type = 'square';
+    trem.frequency.value = 8;      // частота «кряков»
+    tremGain.gain.value = 0.5;
+    trem.connect(tremGain); tremGain.connect(g.gain);
+    g.gain.value = 0.25;
+    osc.connect(g);
+    osc.start(); trem.start();
+    nodes.osc = osc; nodes.trem = trem; nodes.tremGain = tremGain;
+  }
+  else if(type === 'piu'){
+    // «Пиу-пиу»: быстрый спад частоты
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1400, now);
+    osc.frequency.exponentialRampToValueAtTime(400, now + 0.35);
+    osc.connect(g);
+    osc.start();
+    osc.stop(now + 0.4);
+    nodes.osc = osc;
+    setTimeout(stopAll, 450);
+  }
+  else if(type === 'tone'){
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = 1000;
+    osc.connect(g);
+    osc.start();
+    nodes.osc = osc;
+  }
+
+  activeNodes.push(nodes);
+  if(btn){ btn.classList.add('on'); activeBtn = btn; }
+}
+
+/* Речевая фраза через Web Speech API */
+function speak(text, btn){
+  if(!('speechSynthesis' in window)){
+    // фолбэк — тональный сигнал
+    playSiren('tone', btn);
+    return;
+  }
+  speechSynthesis.cancel();
+  stopAll();
+
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ru-RU';
+  u.rate = 0.9;
+  u.pitch = 0.7;         // ниже — «из громкоговорителя»
+  u.volume = 1;
+
+  // Попытка выбрать русский голос
+  const voices = speechSynthesis.getVoices();
+  const ru = voices.find(v => v.lang && v.lang.startsWith('ru'));
+  if(ru) u.voice = ru;
+
+  u.onend = ()=>{ if(btn){ btn.classList.remove('on'); activeBtn = null; } };
+  u.onerror = ()=>{ if(btn){ btn.classList.remove('on'); activeBtn = null; } };
+
+  if(btn){ btn.classList.add('on'); activeBtn = btn; }
+  speechSynthesis.speak(u);
+}
+
+/* ============================================================
+   ОПИСАНИЕ УСТРОЙСТВ И КНОПОК
+   ============================================================ */
+const DEVICES = {
+  '7007': {
+    title: 'Модель 7007',
+    buttons: [
+      { label:'Сирена «Погоня»', type:'siren', mode:'fast', key:'1' },
+      { label:'Сирена «Тревога»', type:'siren', mode:'slow', key:'2' },
+      { label:'Сирена «Внимание»', type:'siren', mode:'dual', key:'3' },
+      { label:'Крякалка', type:'siren', mode:'kryak', key:'4' },
+      { label:'Пиу-пиу', type:'siren', mode:'piu', key:'5' },
+      { label:'Фраза: «Внимание!»', type:'speech', text:'Внимание! Спецсигнал!', key:'6' },
+      { label:'Фраза: «Остановитесь!»', type:'speech', text:'Остановитесь!', key:'7' },
+      { label:'Фраза: «Отойдите!»', type:'speech', text:'Отойдите на безопасное расстояние!', key:'8' },
+    ]
+  },
+  'y13': {
+    title: 'Модель Y-13',
+    buttons: [
+      { label:'Сирена «Погоня»', type:'siren', mode:'fast', key:'1' },
+      { label:'Сирена «Тревога»', type:'siren', mode:'slow', key:'2' },
+      { label:'Крякалка', type:'siren', mode:'kryak', key:'3' },
+      { label:'Тон 1 кГц', type:'siren', mode:'tone', key:'4' },
+      { label:'Фраза: «Покинуть транспорт!»', type:'speech', text:'Покинуть транспорт!', key:'5' },
+      { label:'Фраза: «Внимание!»', type:'speech', text:'Внимание! Спецсигнал!', key:'6' },
+    ]
+  },
+  'grach': {
+    title: 'Модель ГРАЧ-200',
+    buttons: [
+      { label:'Сирена «Внимание»', type:'siren', mode:'dual', key:'1' },
+      { label:'Сирена «Погоня»', type:'siren', mode:'fast', key:'2' },
+      { label:'Пиу-пиу', type:'siren', mode:'piu', key:'3' },
+      { label:'Крякалка', type:'siren', mode:'kryak', key:'4' },
+      { label:'Фраза: «Остановитесь!»', type:'speech', text:'Остановитесь!', key:'5' },
+      { label:'Фраза: «Отойдите!»', type:'speech', text:'Отойдите на безопасное расстояние!', key:'6' },
+    ]
+  },
+  'elina': {
+    title: 'Модель Элина',
+    buttons: [
+      { label:'Сирена «Тревога»', type:'siren', mode:'slow', key:'1' },
+      { label:'Сирена «Погоня»', type:'siren', mode:'fast', key:'2' },
+      { label:'Тон 1 кГц', type:'siren', mode:'tone', key:'3' },
+      { label:'Фраза: «Внимание!»', type:'speech', text:'Внимание! Спецсигнал!', key:'4' },
+      { label:'Фраза: «Покинуть транспорт!»', type:'speech', text:'Покинуть транспорт!', key:'5' },
+    ]
+  }
+};
+
+/* ============================================================
+   РЕНДЕР UI
+   ============================================================ */
+const tabsEl = document.getElementById('tabs');
+const gridEl = document.getElementById('grid');
+const titleEl = document.getElementById('devTitle');
+let currentDev = '7007';
+
+function renderDevice(devKey){
+  const dev = DEVICES[devKey];
+  titleEl.textContent = dev.title;
+  gridEl.innerHTML = '';
+  dev.buttons.forEach(b=>{
+    const btn = document.createElement('div');
+    btn.className = 'btn';
+    btn.innerHTML = `<span class="led"></span>${b.label}<span class="key">${b.key}</span>`;
+    btn.dataset.key = b.key;
+    btn.addEventListener('click', ()=>{
+      // повторное нажатие на активную кнопку — стоп
+      if(btn.classList.contains('on') && activeBtn === btn){
+        stopAll();
+        return;
+      }
+      if(b.type === 'siren') playSiren(b.mode, btn);
+      else if(b.type === 'speech') speak(b.text, btn);
+    });
+    gridEl.appendChild(btn);
+  });
+}
+
+tabsEl.addEventListener('click', e=>{
+  const tab = e.target.closest('.tab');
+  if(!tab) return;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  tab.classList.add('active');
+  currentDev = tab.dataset.dev;
+  stopAll();
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+  renderDevice(currentDev);
+});
+
+/* ============================================================
+   ОСЦИЛЛОГРАФ
+   ============================================================ */
+const canvas = document.getElementById('scope');
+const cctx = canvas.getContext('2d');
+function resizeCanvas(){
+  canvas.width = canvas.clientWidth * devicePixelRatio;
+  canvas.height = canvas.clientHeight * devicePixelRatio;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function drawScope(){
+  requestAnimationFrame(drawScope);
+  const w = canvas.width, h = canvas.height;
+  cctx.clearRect(0,0,w,h);
+  cctx.fillStyle = '#0a0c0f';
+  cctx.fillRect(0,0,w,h);
+
+  if(!analyser){
+    // базовая линия
+    cctx.strokeStyle = '#1c3a2a';
+    cctx.beginPath();
+    cctx.moveTo(0, h/2); cctx.lineTo(w, h/2); cctx.stroke();
+    return;
+  }
+
+  const buf = new Uint8Array(analyser.fftSize);
+  analyser.getByteTimeDomainData(buf);
+
+  cctx.lineWidth = 2 * devicePixelRatio;
+  cctx.strokeStyle = '#33ff88';
+  cctx.beginPath();
+  const step = w / buf.length;
+  for(let i=0;i<buf.length;i++){
+    const y = (buf[i]/128) * (h/2);
+    const x = i * step;
+    if(i===0) cctx.moveTo(x, y); else cctx.lineTo(x, y);
+  }
+  cctx.stroke();
+}
+drawScope();
+
+/* ============================================================
+   УПРАВЛЕНИЕ: РАЗБЛОКИРОВКА, ПАНИКА, ХОТКЕИ
+   ============================================================ */
+const unlockBtn = document.getElementById('unlock');
+unlockBtn.addEventListener('click', ()=>{
+  if(ensureAudio()){
+    if(ctx.state === 'suspended') ctx.resume();
+    unlockBtn.textContent = '✓ ЗВУК ВКЛЮЧЁН';
+    unlockBtn.classList.add('done');
+    unlockBtn.disabled = true;
+  }
+});
+
+document.getElementById('panic').addEventListener('click', ()=>{
+  stopAll();
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+});
+
+document.addEventListener('keydown', e=>{
+  if(e.key >= '1' && e.key <= '9'){
+    const btn = gridEl.querySelector(`.btn[data-key="${e.key}"]`);
+    if(btn) btn.click();
+  }
+  if(e.key === 'Escape'){
+    document.getElementById('panic').click();
+  }
+});
+
+/* Начальный рендер */
+renderDevice(currentDev);
+
+/* Web Speech: некоторые браузеры грузят голоса асинхронно */
+if('speechSynthesis' in window){
+  speechSynthesis.onvoiceschanged = ()=>{};
+}
+</script>
+</body>
+</html>
